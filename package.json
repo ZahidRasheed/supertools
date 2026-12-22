@@ -3,10 +3,11 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "apps/chrome-summary"
+    "apps/chrome-summary",
+    "apps/chrome-supertools"
   ],
   "scripts": {
-    "test": "npm test -w @assistant/clip-core",
+    "test": "npm test --workspaces",
     "test:clip-core": "npm test -w @assistant/clip-core"
   }
 }

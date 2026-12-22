@@ -3,5 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Chrome extension — Supertools utility menu"
+  "description": "Chrome extension — Supertools utility menu",
+  "scripts": {
+    "test": "node --test '**/*.selfcheck.mjs'"
+  }
 }
