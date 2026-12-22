@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "test": "npm test --workspaces",
+    "test:all": "scripts/test-all.sh",
     "test:clip-core": "npm test -w @assistant/clip-core"
   }
 }
