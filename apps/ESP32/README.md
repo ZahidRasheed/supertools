@@ -42,7 +42,8 @@ Same firmware on every [M5Stack AtomS3R Ext](https://docs.m5stack.com/en/core/At
 - [x] Connect to Mosquitto (user/password)
 - [x] HA MQTT discovery: **Online**, **Weight**, **Impedance**
 - [x] Device naming: `Atom <name>` (e.g. `Atom bath`)
-- [x] Replay last payload (or dummy) from the web UI
+- [x] Replay the last reading from the web UI
+- [x] Readings taken while MQTT is down are kept (up to 20 messages, lost on restart) and sent later
 
 ### RunSTAR R6 scale bridge
 - [x] Mode `scale` — scan `Runstar-` / `RUNSTAR-`, connect FFB0/FFB1/FFB2/FFB3
@@ -55,6 +56,8 @@ Same firmware on every [M5Stack AtomS3R Ext](https://docs.m5stack.com/en/core/At
 | `atoms3r/<name>/weight` | `{ "weight_kg": 93.70, "raw": 93700, "phase": "final", "source": "runstar" }` |
 | `atoms3r/<name>/impedance` | `{ "weight_kg": 93.70, "impedance_ohm": 597 }` |
 | `atoms3r/<name>/status` | `online` / `offline` (retained) |
+
+Both readings also carry `measured_at` (Unix time) once the clock is set, because a reading kept while MQTT was down arrives late.
 
 BLE frames stay on the Atom page for debug; they are **not** flooded to MQTT.
 
@@ -87,7 +90,7 @@ BLE frames stay on the Atom page for debug; they are **not** flooded to MQTT.
 5. Runstar BLE scale mode → weight on MQTT
 6. Fix R6 weight decode (18-bit grams, not openScale `0x680000` base)
 7. Capture A3 impedance; drop on-device fat/BMI estimates
-8. Replay / dummy payload button
+8. Replay last reading button
 9. Document Thermex path (Wi‑Fi API preferred; FW gate)
 
 ---
@@ -118,7 +121,7 @@ BLE frames stay on the Atom page for debug; they are **not** flooded to MQTT.
 ## Setup (each Atom)
 
 1. **USB once:** `pio run -e atoms3r-ext -t upload`
-2. Join Wi‑Fi AP **`AtomS3R-Setup`** → your home network
+2. Join Wi‑Fi AP **`AtomS3R-Setup`** → your home network. After that, if home Wi‑Fi is missing at boot, the Atom retries for 5 minutes, then opens the setup network for 3 minutes, and repeats.
 3. Open `http://atoms3r.local/` or device IP
 4. Set **Name**, **MQTT** host/user/pass, **Mode**. Setting an MQTT password also locks the web UI and OTA (HTTP Basic; username = MQTT user or `admin`). Password field is never echoed back.
 5. For scale Atom: Mode = **Scale bridge**, prefix `Runstar-`, sex/age/height → Save
@@ -136,6 +139,7 @@ BLE frames stay on the Atom page for debug; they are **not** flooded to MQTT.
 
 ```bash
 cd /Users/zahidrasheed/Documents/Personal/super-tools/apps/ESP32
+test/run.sh                 # weigh-in logic, runs on the computer
 pio run -e atoms3r-ext
 cp .pio/build/atoms3r-ext/firmware.bin ./firmware.bin   # for OTA
 ```
@@ -149,6 +153,7 @@ cp .pio/build/atoms3r-ext/firmware.bin ./firmware.bin   # for OTA
 ```
 include/     config, core APIs, BLE capture, event log
 src/         main, wifi, web UI, mqtt, scale, logs
+test/        tests that run on the computer
 partitions_ota_8MB.csv
 platformio.ini
 ```

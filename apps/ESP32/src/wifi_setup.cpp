@@ -7,18 +7,42 @@
 
 static WiFiManager wm;
 static bool portalRunning = false;
+static const char *kSetupAp = "AtomS3R-Setup";
+
+/** After a power cut the router can boot slower than this device, so keep trying. */
+static bool joinSavedWifi(uint32_t forMs) {
+  wm.setEnableConfigPortal(false);
+  const uint32_t start = millis();
+  bool ok = false;
+  while (!(ok = wm.autoConnect(kSetupAp)) && millis() - start < forMs) {
+    Serial.println("[wifi] saved network not available yet — retrying");
+    delay(2000);
+  }
+  wm.setEnableConfigPortal(true);
+  return ok;
+}
+
+/** The setup network has no password; don't let it accept firmware (WiFiManager does by default). */
+static void blockPortalFirmwareUpload() {
+  auto refuse = []() { wm.server->send(404, "text/plain", "Not available"); };
+  wm.server->on("/update", refuse);
+  wm.server->on("/u", refuse);
+}
 
 void wifiBegin() {
   WiFi.mode(WIFI_STA);
 
   wm.setConfigPortalBlocking(true);
-  wm.setConfigPortalTimeout(0);  // wait until user finishes first setup
+  wm.setConnectTimeout(20);
+  wm.setWebServerCallback(blockPortalFirmwareUpload);
   wm.setTitle("AtomS3R Setup");
   wm.setHostname("atoms3r");
 
-  // First boot / no credentials: creates WiFi "AtomS3R-Setup"
-  // After that: joins your home WiFi automatically.
-  const bool ok = wm.autoConnect("AtomS3R-Setup");
+  // First boot: open the setup network and wait. After that: join the saved WiFi, and offer
+  // setup for 3 minutes only if it stays away (say, a new router), then restart and try again.
+  const bool configured = wm.getWiFiIsSaved();
+  wm.setConfigPortalTimeout(configured ? 180 : 0);
+  const bool ok = (configured && joinSavedWifi(5 * 60 * 1000)) || wm.autoConnect(kSetupAp);
   if (!ok) {
     Serial.println("[wifi] portal failed / timed out — restarting");
     delay(2000);
@@ -52,5 +76,6 @@ void wifiOpenPortal() {
   Serial.println("[wifi] opening setup portal (AtomS3R-Setup)");
   portalRunning = true;
   wm.setConfigPortalBlocking(false);
-  wm.startConfigPortal("AtomS3R-Setup");
+  wm.setConfigPortalTimeout(180);
+  wm.startConfigPortal(kSetupAp);
 }

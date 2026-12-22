@@ -18,12 +18,13 @@ void mqttBegin();
 void mqttLoop();
 bool mqttIsConnected();
 String mqttStatusText();
-bool mqttPublishWeight(float kg, const char *phase, uint32_t raw, const char *source);
-bool mqttPublishTestWeight(float kg = 72.35f);
-bool mqttPublishImpedance(float weightKg, float ohm);
+// measuredAt: Unix time of the weigh-in, or 0 if the clock wasn't set.
+bool mqttPublishWeight(float kg, const char *phase, uint32_t raw, const char *source,
+                       uint32_t measuredAt);
+bool mqttPublishImpedance(float weightKg, float ohm, uint32_t measuredAt);
 
 void scaleBegin();
 void scaleLoop();
 String scaleStatusText();
 String scaleLastPayloadSummary();  // e.g. "93.70 kg · 597Ω" or "none"
-bool scaleReplayLastPayload();     // last reading, or dummy if none
+bool scaleReplayLastPayload();     // false if there is no reading or MQTT is down

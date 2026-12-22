@@ -148,7 +148,7 @@ static String pageHtml(const DeviceConfig &cfg) {
   html += F("<form method=POST action=/replay-payload>"
             "<button class=secondary type=submit>Replay last payload</button>"
             "<p class=muted>Re-sends last weight + impedance to MQTT. "
-            "If none yet this boot, sends dummy 93.70&nbsp;kg + 597&nbsp;Ω.</p>"
+            "Needs a weigh-in since the last restart.</p>"
             "</form></div>");
 
   html += F("<div class=card><h2>Updates &amp; Wi‑Fi</h2>");
@@ -280,27 +280,19 @@ void webBegin(WebServer &server) {
   server.on("/replay-payload", HTTP_POST, [&server]() {
     if (!requireWebAuth(server))
       return;
-    const bool had = scaleLastPayloadSummary().indexOf("none") < 0;
+    const bool had = scaleLastPayloadSummary() != "none";
     const bool ok = scaleReplayLastPayload();
     String body =
         "<html><body style=\"font-family:system-ui;background:#111;color:#eee;padding:2rem\"><p>";
-    if (!ok) {
+    if (!had) {
+      body += "No reading since the last restart, so nothing was sent.";
+    } else if (!ok) {
       body += "Failed — is MQTT connected?";
-    } else if (had) {
-      body += "Replayed: <b>" + htmlEscape(scaleLastPayloadSummary()) + "</b>";
     } else {
-      body += "No last payload — sent <b>dummy</b> 93.70 kg + 597 Ω.";
+      body += "Replayed: <b>" + htmlEscape(scaleLastPayloadSummary()) + "</b>";
     }
     body += "</p><p><a href=\"/\" style=\"color:#93c5fd\">Back</a></p></body></html>";
     server.send(200, "text/html", body);
-  });
-
-  server.on("/test-weight", HTTP_POST, [&server]() {
-    if (!requireWebAuth(server))
-      return;
-    server.sendHeader("Location", "/");
-    scaleReplayLastPayload();
-    server.send(303);
   });
 
   server.on("/wifi-portal", HTTP_POST, [&server]() {
