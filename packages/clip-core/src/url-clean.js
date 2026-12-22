@@ -1,6 +1,6 @@
 const TRACKING_EXACT = new Set([
   'fbclid', 'gclid', 'gbraid', 'wbraid', 'gclsrc', 'dclid', 'msclkid',
-  'mc_cid', 'mc_eid', 'mkt_tok', 'igshid', 'ref', 'ref_src', 'ref_url',
+  'mc_cid', 'mc_eid', 'mkt_tok', 'igshid', 'igsh', 'si', 'ref', 'ref_src', 'ref_url',
   '_hsenc', '_hsmi', 'spm', 'ncid', 'ocid',
 ]);
 
@@ -12,7 +12,7 @@ function isTrackingParam(key) {
   return false;
 }
 
-/** Strip tracking query params and hash from a URL. */
+/** Strip tracking params and the hash; keep params the page needs (YouTube ?v=, search ?q=). */
 export function cleanUrl(url) {
   try {
     const parsed = new URL(url);

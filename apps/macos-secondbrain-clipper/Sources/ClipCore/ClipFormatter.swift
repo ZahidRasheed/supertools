@@ -3,7 +3,7 @@ import Foundation
 public enum ClipFormatter {
     private static let trackingExact: Set<String> = [
         "fbclid", "gclid", "gbraid", "wbraid", "gclsrc", "dclid", "msclkid",
-        "mc_cid", "mc_eid", "mkt_tok", "igshid", "ref", "ref_src", "ref_url",
+        "mc_cid", "mc_eid", "mkt_tok", "igshid", "igsh", "si", "ref", "ref_src", "ref_url",
         "_hsenc", "_hsmi", "spm", "ncid", "ocid",
     ]
 
@@ -12,7 +12,8 @@ public enum ClipFormatter {
             return url
         }
         components.fragment = nil
-        if var items = components.queryItems {
+        // Percent-encoded, because queryItems would turn %2B into a plus, which means a space.
+        if var items = components.percentEncodedQueryItems {
             items.removeAll { item in
                 let name = item.name.lowercased()
                 if trackingExact.contains(name) { return true }
@@ -20,7 +21,7 @@ public enum ClipFormatter {
                 if name.hasPrefix("pk_") { return true }
                 return false
             }
-            components.queryItems = items.isEmpty ? nil : items
+            components.percentEncodedQueryItems = items.isEmpty ? nil : items
         }
         var path = components.path
         if path.count > 1, path.hasSuffix("/") {
