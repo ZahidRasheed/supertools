@@ -143,11 +143,11 @@ final class AppState: ObservableObject {
     }
 
     /// Clip the current text selection (not clipboard) to a vault.
-    func clipToVault(_ vaultId: String) {
+    /// - Parameter readNow: hotkeys read the selection now; the menu already captured it on mouse-down.
+    func clipToVault(_ vaultId: String, readNow: Bool = false) {
         guard ensureAccessibilityForClip() else { return }
 
-        // Menu path: selection was captured on bookmark mouse-down. Hotkey path: read now.
-        if cachedSelection == nil {
+        if readNow || cachedSelection == nil {
             captureSelectionFromContentApp()
         }
 
@@ -162,7 +162,16 @@ final class AppState: ObservableObject {
     private func captureSelectionFromContentApp() {
         guard SelectionReader.isTrusted else { return }
 
-        guard let app = contentAppForCapture() else { return }
+        if !readSelectionFromContentApp() {
+            cachedSelection = SelectionResolver.cacheAfterFailedCapture(
+                cachedSelection,
+                monitoredText: monitor.lastText
+            )
+        }
+    }
+
+    private func readSelectionFromContentApp() -> Bool {
+        guard let app = contentAppForCapture() else { return false }
         let pid = pid_t(app.processIdentifier)
         let source = SourceContext.from(app: app)
         let snapshot = ContentAppSnapshot(
@@ -179,10 +188,11 @@ final class AppState: ObservableObject {
             .trimmingCharacters(in: .whitespacesAndNewlines),
               text.count >= 2,
               !vaultNames.contains(text) else {
-            return
+            return false
         }
 
         rememberSelection(text: text, snapshot: snapshot)
+        return true
     }
 
     private func resolvedSelection(preferCache: Bool = false) -> (text: String, pageTitle: String, pageUrl: String)? {
@@ -317,7 +327,7 @@ final class AppState: ObservableObject {
 
     private func configureHotKeys() {
         hotKeys.onHotKey { [weak self] vaultId in
-            self?.clipToVault(vaultId)
+            self?.clipToVault(vaultId, readNow: true)
         }
         hotKeys.register(
             vaults: store.config.vaults,

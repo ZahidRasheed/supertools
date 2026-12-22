@@ -91,4 +91,21 @@ final class SelectionResolverTests: XCTestCase {
 
         XCTAssertEqual(result, SelectionResolver.ResolveResult.useCached(snapshot.payload))
     }
+
+    // MARK: - Previous selection clipped again when nothing new could be read
+
+    func testRegressionStaleSelectionIsDroppedWhenCaptureFindsNothing() {
+        XCTAssertNil(SelectionResolver.cacheAfterFailedCapture(cached, monitoredText: ""))
+    }
+
+    func testStaleSelectionIsDroppedWhenSomethingElseIsSelected() {
+        XCTAssertNil(SelectionResolver.cacheAfterFailedCapture(cached, monitoredText: "Another sentence"))
+    }
+
+    func testSelectionStillOnScreenSurvivesFailedCapture() {
+        XCTAssertEqual(
+            SelectionResolver.cacheAfterFailedCapture(cached, monitoredText: pageSelection + "\n"),
+            cached
+        )
+    }
 }

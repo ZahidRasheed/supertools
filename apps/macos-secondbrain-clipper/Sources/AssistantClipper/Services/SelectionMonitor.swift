@@ -13,7 +13,8 @@ final class SelectionMonitor {
     private var globalMonitor: Any?
     private var localMonitor: Any?
     private var pollTimer: Timer?
-    private var lastText: String = ""
+    /// Text the monitor currently sees selected; empty when nothing is.
+    private(set) var lastText: String = ""
     private var debounce: DispatchWorkItem?
 
     func start() {

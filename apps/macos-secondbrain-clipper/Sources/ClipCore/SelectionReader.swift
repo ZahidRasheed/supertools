@@ -121,16 +121,33 @@ public enum SelectionReader {
 
     public static func copySelectionViaKeyboard(from pid: pid_t) -> String? {
         guard isTrusted else { return nil }
+        return copiedText(from: .general) { postCommandC(to: pid) }
+    }
 
-        let pasteboard = NSPasteboard.general
+    /// Runs `copy` and returns the text it put on the pasteboard, then restores the previous contents.
+    public static func copiedText(
+        from pasteboard: NSPasteboard,
+        timeout: TimeInterval = 0.15,
+        copy: () -> Bool
+    ) -> String? {
         let backup = PasteboardBackup(pasteboard: pasteboard)
-        defer { backup.restore() }
+        let countBefore = pasteboard.changeCount
+        guard copy() else { return nil }
 
-        guard postCommandC(to: pid) else { return nil }
-        Thread.sleep(forTimeInterval: 0.15)
+        // An unchanged count means the app copied nothing: what is there is the user's old clipboard.
+        let deadline = Date().addingTimeInterval(timeout)
+        var copied: String?
+        while copied == nil, Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.01)
+            if pasteboard.changeCount != countBefore {
+                copied = pasteboard.string(forType: .string)
+            }
+        }
+        if pasteboard.changeCount != countBefore {
+            backup.restore(to: pasteboard)
+        }
 
-        guard let text = pasteboard.string(forType: .string)?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
+        guard let text = copied?.trimmingCharacters(in: .whitespacesAndNewlines),
               text.count >= 2 else {
             return nil
         }
@@ -237,8 +254,7 @@ private struct PasteboardBackup {
         } ?? []
     }
 
-    func restore() {
-        let pasteboard = NSPasteboard.general
+    func restore(to pasteboard: NSPasteboard) {
         pasteboard.clearContents()
         guard !items.isEmpty else { return }
 

@@ -79,6 +79,20 @@ public enum SelectionResolver {
         return .useCached(cached.payload)
     }
 
+    /// What to keep when an explicit capture reads nothing: the remembered selection only if the
+    /// monitor still sees that same text selected. Otherwise an earlier selection would be clipped again.
+    public static func cacheAfterFailedCapture(
+        _ cached: CachedSelection?,
+        monitoredText: String
+    ) -> CachedSelection? {
+        guard let cached,
+              let monitored = normalized(monitoredText),
+              normalized(cached.payload.text) == monitored else {
+            return nil
+        }
+        return cached
+    }
+
     private static func normalized(_ text: String?) -> String? {
         guard let text else { return nil }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
