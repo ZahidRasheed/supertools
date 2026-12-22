@@ -2,6 +2,7 @@ import { cleanUrl } from './lib/url-clean.js';
 import { ensureContentScripts } from './lib/content-scripts.js';
 import { getCachedSummaryForUrl, pruneExpiredCache, setCachedSummary } from './lib/cache.js';
 import { summarizePage } from './lib/gemini.js';
+import { DEFAULT_MODEL, resolveModel } from './lib/models.js';
 import { analyzePageForWarnings } from './lib/preflight.js';
 import { DEFAULT_PROMPT, DEFAULT_UI, normalizeUrl } from './lib/utils.js';
 
@@ -16,7 +17,7 @@ chrome.runtime.onInstalled.addListener(() => {
       await chrome.storage.sync.set({
         [SETTINGS_KEY]: {
           permanentPrompt: DEFAULT_PROMPT,
-          model: 'gemini-2.5-flash',
+          model: DEFAULT_MODEL,
           ui: { ...DEFAULT_UI },
         },
       });
@@ -48,7 +49,7 @@ async function getSettings() {
   return {
     apiKey,
     permanentPrompt: synced.permanentPrompt || DEFAULT_PROMPT,
-    model: synced.model || 'gemini-2.5-flash',
+    model: resolveModel(synced.model),
     ui: { ...DEFAULT_UI, ...(synced.ui || {}) },
   };
 }
@@ -216,7 +217,7 @@ async function handleMessage(message) {
 
       const { summary, meta } = await summarizePage({
         apiKey: settings.apiKey.trim(),
-        model: settings.model || 'gemini-2.5-flash',
+        model: settings.model,
         userPrompt: effectivePrompt,
         page: { ...page, url },
       });

@@ -1,3 +1,4 @@
+import { DEFAULT_MODEL, MODELS } from '../lib/models.js';
 import { buildSettingsExport, downloadSettingsExport } from '../lib/settings-export.js';
 
 const form = document.getElementById('settings-form');
@@ -10,6 +11,8 @@ const saveStatus = document.getElementById('save-status');
 const fontSizeInput = document.getElementById('font-size');
 const fontSizeLabel = document.getElementById('font-size-label');
 const exportSettingsBtn = document.getElementById('export-settings');
+
+modelSelect.replaceChildren(...MODELS.map((m) => new Option(m.label, m.id)));
 
 function collectSettingsFromForm() {
   return {
@@ -26,7 +29,7 @@ async function loadSettings() {
 
   const { settings } = res;
   apiKeyInput.value = settings.apiKey || '';
-  modelSelect.value = settings.model || 'gemini-2.5-flash';
+  modelSelect.value = settings.model || DEFAULT_MODEL;
   permanentPromptInput.value = settings.permanentPrompt || '';
   fontSizeInput.value = settings.ui?.fontSize || 14;
   fontSizeLabel.textContent = fontSizeInput.value;

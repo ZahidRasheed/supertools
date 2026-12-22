@@ -2,6 +2,11 @@ const ALLOWED_TAGS = new Set([
   'P', 'UL', 'OL', 'LI', 'STRONG', 'EM', 'B', 'I', 'H3', 'H4', 'BR', 'CODE',
 ]);
 
+/** Their text is code, not summary content, so remove them whole. */
+const DROPPED_TAGS = new Set(['SCRIPT', 'STYLE']);
+
+const ELEMENT_NODE = 1;
+
 function escapeHtml(text) {
   return text
     .replace(/&/g, '&amp;')
@@ -151,28 +156,28 @@ export function stripAllAttributes(el) {
   }
 }
 
+/** Keep allowed tags without attributes; replace any other tag with its cleaned children. */
+export function cleanTree(node) {
+  [...node.childNodes].forEach((child) => {
+    if (child.nodeType !== ELEMENT_NODE) return;
+    if (DROPPED_TAGS.has(child.tagName)) {
+      child.remove();
+      return;
+    }
+    // Clean before unwrapping: replaceWith moves the children out of reach.
+    cleanTree(child);
+    if (ALLOWED_TAGS.has(child.tagName)) {
+      stripAllAttributes(child);
+    } else {
+      child.replaceWith(...child.childNodes);
+    }
+  });
+}
+
 function sanitizeHtml(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const root = doc.body;
-
-  function clean(node) {
-    [...node.childNodes].forEach((child) => {
-      if (child.nodeType === Node.ELEMENT_NODE) {
-        if (!ALLOWED_TAGS.has(child.tagName)) {
-          const fragment = doc.createDocumentFragment();
-          while (child.firstChild) fragment.appendChild(child.firstChild);
-          child.replaceWith(fragment);
-          clean(fragment);
-          return;
-        }
-        stripAllAttributes(child);
-        clean(child);
-      }
-    });
-  }
-
-  clean(root);
-  return root.innerHTML;
+  cleanTree(doc.body);
+  return doc.body.innerHTML;
 }
 
 /** Fallback pass for markdown that survived first conversion. */
