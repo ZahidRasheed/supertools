@@ -24,3 +24,9 @@ apps/ESP32/firmware.bin
 exports/backups/**/*
 !exports/backups/.gitkeep
 exports/*.json
+
+# Browser profiles and local app data (cookies, sessions)
+.data/
+
+# Contains employer branding and script; this repo is public
+apps/explainer-video/
