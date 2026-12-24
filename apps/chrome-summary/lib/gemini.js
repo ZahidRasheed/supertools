@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL } from './utils.js';
+import { DEFAULT_MODEL } from './models.js';
 import {
   buildChunkPrompt,
   buildFinalPrompt,
@@ -26,8 +26,8 @@ async function callGemini(apiKey, model, prompt) {
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 8192,
+        // These models think before answering and thinking counts here, so allow the full 64k.
+        maxOutputTokens: 65_536,
       },
     }),
   });

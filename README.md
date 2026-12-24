@@ -13,6 +13,8 @@ Agents should use the registry to pick the right app; if unclear, they ask.
 | **Assistant Clipper** | `apps/macos-secondbrain-clipper/` | macOS menu bar app — clip selected text to Obsidian vaults |
 | **Instagram downloader** | `apps/instagram-downloader/` | Download Instagram posts / saved collections (`ig-saved-sync`) |
 | **ESP32 / AtomS3R** | `apps/ESP32/` | AtomS3R firmware — Wi‑Fi/MQTT/BLE scale bridge → Home Assistant |
+| **Explainer video** | `apps/explainer-video/` | Remotion video project (local only, not in git) |
+| **Reading digest** | `apps/reading-digest/` | Obsidian Web Clipper template for a reading inbox |
 
 Shared clipping format and vault schema live in `packages/clip-core/`. Desktop widgets are Übersicht (see registry), not this table.
 
@@ -114,7 +116,10 @@ swift test
 
 ## Instagram downloader
 
+Lives in its own private repo, linked as a submodule:
+
 ```bash
+git submodule update --init apps/instagram-downloader   # after a fresh clone
 cd apps/instagram-downloader
 # see apps/instagram-downloader/README.md
 ```
@@ -135,7 +140,10 @@ cd apps/ESP32
 ## Development
 
 ```bash
-# Shared clip format tests (JS)
+# Every test in the repo
+npm run test:all
+
+# JavaScript only: clip-core and both Chrome extensions
 npm test
 
 # Mac clipper unit tests (Swift)
@@ -156,11 +164,14 @@ apps/
   macos-secondbrain-clipper/   macOS menu bar Obsidian clipper
   instagram-downloader/        Instagram download / saved sync CLI
   ESP32/                       AtomS3R firmware (PlatformIO)
+  explainer-video/             Remotion video (local only, gitignored)
+  reading-digest/              Obsidian Web Clipper template
 packages/
-  clip-core/                   Shared clip markdown format + vault schema
+  clip-core/                   Shared clip markdown format, link cleaner, vault schema
 scripts/
   migrate-vaults.mjs           Import vaults from old extension export
   backup-assistant-settings.sh
+  test-all.sh                  Runs every test
 docs/
   OPERATING_MODEL.md           Portfolio layout, sharing, Übersicht
   REGISTRY.md                  Catalog of all apps — keep updated

@@ -13,9 +13,11 @@ Monorepo root: `/Users/zahidrasheed/Documents/Personal/super-tools`
 | **Summary** | Summary, Chrome Summary, chrome-summary, Gemini summarizer, side panel | Chrome extension | `apps/chrome-summary/` | Chrome → Load unpacked | Was `apps/summary/` |
 | **Supertools** | Supertools, chrome-supertools, copy all open links, copy link cleaned | Chrome extension | `apps/chrome-supertools/` | Chrome → Load unpacked | Popup tools; copy open links, clean active URL |
 | **Assistant Clipper** | Clipper, Second Brain clipper, macos-secondbrain-clipper, Obsidian clip, bookmark menu | macOS menu bar app | `apps/macos-secondbrain-clipper/` | `/Applications/Assistant Clipper.app` | Was `apps/macos-clipper/`; config: `~/Library/Application Support/Assistant/` |
-| **Instagram downloader** | Instagram, ig-saved-sync, download reel/post, saved sync | Python CLI app | `apps/instagram-downloader/` | `.venv` + CLI in that app | Downloads under `apps/instagram-downloader/downloads/` |
+| **Instagram downloader** | Instagram, ig-saved-sync, download reel/post, saved sync | Python CLI app | `apps/instagram-downloader/` | `.venv` + CLI in that app | Private git submodule; downloads under `apps/instagram-downloader/downloads/` |
 | **ESP32 / AtomS3R** | ESP32, AtomS3R, Atom, scale bridge, RunSTAR, house fleet | Embedded firmware (PlatformIO) | `apps/ESP32/` | Flash via PlatformIO; MQTT → Home Assistant | AtomS3R Ext fleet; scale BLE → MQTT |
-| **clip-core** | shared clip format, vault schema | Shared JS library | `packages/clip-core/` | npm workspace | Clip format + vault helpers; Mac clipper has Swift twin |
+| **Explainer video** | explainer, Remotion video | Video project (Remotion) | `apps/explainer-video/` | `npm` scripts in that app | On this Mac only: gitignored because it has employer branding |
+| **Reading digest** | reading inbox, web clipper template | Obsidian Web Clipper template | `apps/reading-digest/` | Import the JSON in Obsidian Web Clipper | Just started; template only |
+| **clip-core** | shared clip format, link cleaner, vault schema | Shared JS library | `packages/clip-core/` | npm workspace | Source of the link cleaner; both extensions hold a copy, and the Mac clipper has a Swift twin run against the same cases |
 
 ## Planned
 
@@ -52,6 +54,8 @@ When user says **widgets** / **desktop widgets**, they mean Übersicht.
 | Clipper, Second Brain clip, Obsidian bookmark menu | `apps/macos-secondbrain-clipper/` | — |
 | Instagram, download post/reel, saved sync | `apps/instagram-downloader/` | — |
 | ESP32, Atom, AtomS3R, scale, RunSTAR | `apps/ESP32/` | — |
+| explainer video, Remotion | `apps/explainer-video/` | — |
+| reading digest, reading inbox template | `apps/reading-digest/` | — |
 | desktop widget, Übersicht | Übersicht widgets path above | — |
 | shared clip format | `packages/clip-core/` | — |
 | ambiguous (“the app”, “fix it”, “download”) | — | **Ask which app** |

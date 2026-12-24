@@ -2,5 +2,9 @@
   "name": "summary-extension",
   "version": "2.0.0",
   "private": true,
-  "description": "Chrome extension — summarize web pages with Gemini"
+  "type": "module",
+  "description": "Chrome extension — summarize web pages with Gemini",
+  "scripts": {
+    "test": "node --test '**/*.selfcheck.mjs'"
+  }
 }

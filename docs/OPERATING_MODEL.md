@@ -122,7 +122,9 @@ Apps/
 │   ├── chrome-summary/                 Chrome extension (Gemini summaries)
 │   ├── chrome-supertools/              Chrome extension (small tools menu)
 │   ├── macos-secondbrain-clipper/      macOS menu bar Obsidian clipper
-│   ├── instagram-downloader/           Instagram download / saved sync
+│   ├── instagram-downloader/           Instagram download / saved sync (private submodule)
+│   ├── explainer-video/                Remotion video (local only, gitignored)
+│   ├── reading-digest/                 Obsidian Web Clipper template
 │   └── ESP32/                          AtomS3R firmware (PlatformIO)
 ├── packages/
 │   └── clip-core/                      Shared clip format (JS) + tests
@@ -209,7 +211,7 @@ Apps/
 
 | App | Config location | In git? |
 |-----|-----------------|---------|
-| Summary | Chrome `storage.sync` | No |
+| Summary | API key in Chrome `storage.local` (this device only); other settings in `storage.sync` | No |
 | Assistant Clipper | `~/Library/Application Support/Assistant/` | No |
 | Instagram downloader | App `.data/` / session under the app (see its README) | No (secrets) |
 | ESP32 / AtomS3R | Device NVS + MQTT credentials (not in git) | No |
@@ -223,10 +225,15 @@ Use **export/import JSON** for portable settings (API keys excluded), like Summa
 
 | Scope | Command | When |
 |-------|---------|------|
-| JS shared packages | `npm test` (root) | Any change to `packages/` |
+| Everything | `npm run test:all` (root) | Before committing |
+| clip-core and both extensions | `npm test` (root) | Any JS change |
 | Mac clipper | `cd apps/macos-secondbrain-clipper && swift test` | Clip format / writer changes |
+| ESP32 weigh-in logic | `apps/ESP32/test/run.sh` | Scale changes; also `pio run` |
+| Instagram downloader | `pytest` in its `.venv` | Any change there |
 | Chrome extension | Manual smoke test in Chrome | UI or background changes |
 | Übersicht widgets | Refresh widget in Übersicht | After edit |
+
+**Link cleaner:** edit `packages/clip-core/src/url-clean.js`, then copy it over the one in each extension (Chrome can't load files from outside an extension). Tests fail if a copy differs. Add cases to `packages/clip-core/tests/url-clean.cases.json`; the Swift version runs them too.
 
 Add tests when adding shared logic — prevents regressions when new apps reuse packages.
 
@@ -247,6 +254,7 @@ When we make a structural choice, add a line here:
 
 | Date | Decision | Rationale |
 |------|----------|-----------|
-| 2026-06-27 | Monorepo at `~/Documents/Projects/Apps` | Summary + Clipper share clip format |
+| 2026-06-27 | Monorepo (now `~/Documents/Personal/super-tools`) | Summary + Clipper share clip format |
 | 2026-06-27 | Split Summary (Chrome) vs Assistant Clipper (Mac) | Different runtimes & permissions |
 | 2026-06-27 | Übersicht widgets stay in Application Support path | Übersicht requirement; registry documents them |
+| 2026-12-23 | `instagram-downloader` is a private submodule | This repo is public |

@@ -1,0 +1,13 @@
+[
+  ["https://www.youtube.com/watch?v=abc123&utm_source=x&si=share", "https://www.youtube.com/watch?v=abc123"],
+  ["https://news.ycombinator.com/item?id=42", "https://news.ycombinator.com/item?id=42"],
+  ["https://www.google.com/search?q=hello&gclid=1", "https://www.google.com/search?q=hello"],
+  ["https://example.com/search?q=C%2B%2B&utm_source=x", "https://example.com/search?q=C%2B%2B"],
+  ["https://example.com/path?utm_source=x&id=42&fbclid=abc#frag", "https://example.com/path?id=42"],
+  ["https://shop.example/item?sku=99&ref=email", "https://shop.example/item?sku=99"],
+  ["https://www.instagram.com/reel/abc/?igsh=xyz", "https://www.instagram.com/reel/abc"],
+  ["https://example.com/a?UTM_Medium=x&pk_campaign=y", "https://example.com/a"],
+  ["https://example.com/path/", "https://example.com/path"],
+  ["https://example.com/", "https://example.com/"],
+  ["not-a-url", "not-a-url"]
+]

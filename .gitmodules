@@ -1,0 +1,3 @@
+[submodule "apps/instagram-downloader"]
+	path = apps/instagram-downloader
+	url = https://github.com/ZahidRasheed/instagram-downloader.git

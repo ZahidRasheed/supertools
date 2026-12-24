@@ -1,3 +1,4 @@
+import { settleMessage } from '../lib/messages.js';
 import { renderSummaryContent } from './render-summary.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -100,11 +101,13 @@ async function getActiveTab() {
 
 async function send(type, payload = {}) {
   const tab = await getActiveTab();
-  return chrome.runtime.sendMessage({
-    type,
-    tabId: tab?.id,
-    ...payload,
-  });
+  return settleMessage(
+    chrome.runtime.sendMessage({
+      type,
+      tabId: tab?.id,
+      ...payload,
+    })
+  );
 }
 
 async function refreshCurrentTab() {

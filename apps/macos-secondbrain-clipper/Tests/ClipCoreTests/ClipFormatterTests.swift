@@ -12,6 +12,18 @@ final class ClipFormatterTests: XCTestCase {
         XCTAssertEqual(ClipFormatter.todayFilename(date: date), "2026-06-27.md")
     }
 
+    /// Same cases as the JavaScript copies, so all link cleaners agree.
+    func testCleanUrlMatchesSharedCases() throws {
+        let repo = URL(fileURLWithPath: #filePath).pathComponents.dropLast(5).joined(separator: "/")
+        let file = URL(fileURLWithPath: "\(repo)/packages/clip-core/tests/url-clean.cases.json")
+        let cases = try JSONDecoder().decode([[String]].self, from: Data(contentsOf: file))
+
+        XCTAssertFalse(cases.isEmpty)
+        for pair in cases {
+            XCTAssertEqual(ClipFormatter.cleanUrl(pair[0]), pair[1])
+        }
+    }
+
     func testCleanUrlStripsTracking() {
         let url = "https://example.com/page?utm_source=x&ref=y#section"
         XCTAssertEqual(ClipFormatter.cleanUrl(url), "https://example.com/page")

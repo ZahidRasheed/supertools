@@ -87,7 +87,12 @@ static void publishDiscovery() {
   }
 }
 
-bool mqttPublishWeight(float kg, const char *phase, uint32_t raw, const char *source) {
+static String measuredAtField(uint32_t measuredAt) {
+  return measuredAt ? ",\"measured_at\":" + String(measuredAt) : String();
+}
+
+bool mqttPublishWeight(float kg, const char *phase, uint32_t raw, const char *source,
+                       uint32_t measuredAt) {
   if (!mqtt.connected()) {
     logEvent("mqtt", "push weight failed — not connected");
     return false;
@@ -104,6 +109,7 @@ bool mqttPublishWeight(float kg, const char *phase, uint32_t raw, const char *so
   payload += String(kg, 2);
   payload += ",\"raw\":";
   payload += String(raw);
+  payload += measuredAtField(measuredAt);
   payload += "}";
   const bool ok = mqtt.publish(weightTopic.c_str(), payload.c_str(), false);
   char msg[80];
@@ -113,11 +119,7 @@ bool mqttPublishWeight(float kg, const char *phase, uint32_t raw, const char *so
   return ok;
 }
 
-bool mqttPublishTestWeight(float kg) {
-  return mqttPublishWeight(kg, "final", 0, "runstar-test");
-}
-
-bool mqttPublishImpedance(float weightKg, float ohm) {
+bool mqttPublishImpedance(float weightKg, float ohm, uint32_t measuredAt) {
   if (!mqtt.connected()) {
     return false;
   }
@@ -126,6 +128,7 @@ bool mqttPublishImpedance(float weightKg, float ohm) {
   payload += "\"source\":\"runstar\",";
   payload += "\"weight_kg\":" + String(weightKg, 2) + ",";
   payload += "\"impedance_ohm\":" + String(ohm, 0);
+  payload += measuredAtField(measuredAt);
   payload += "}";
   const bool ok = mqtt.publish(impedanceTopic.c_str(), payload.c_str(), false);
   char msg[72];

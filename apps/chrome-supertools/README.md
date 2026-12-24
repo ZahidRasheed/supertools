@@ -5,7 +5,7 @@ Chrome extension with a popup menu of small tools.
 **Tools**
 
 - **Copy all open links** — copies `http`/`https` tab URLs from the current window (blank line between each)
-- **Copy Link (Cleaned)** — copies the active tab URL with query string and hash removed (origin + path only)
+- **Copy Link (Cleaned)** — copies the active tab URL without tracking parameters (`utm_*`, `fbclid`, `si`, …) or hash; parameters the page needs, like YouTube's `?v=`, stay
 
 ## Install
 

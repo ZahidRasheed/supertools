@@ -5,8 +5,6 @@ export const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 export const DEFAULT_PROMPT =
   'Summarize the following article clearly and concisely. Start with a one-sentence overview, then structured bullet points with bold labels (e.g. Key Fact, Conclusion). Format your response as simple HTML only — use <p>, <ul>, <li>, and <strong> tags. Do not use Markdown, asterisks, or hash headings.';
 
-export const DEFAULT_MODEL = 'gemini-2.5-flash';
-
 export const DEFAULT_UI = {
   fontSize: 14,
 };

@@ -18,7 +18,9 @@ Monorepo: `/Users/zahidrasheed/Documents/Personal/super-tools`
 | **Assistant Clipper** | `apps/macos-secondbrain-clipper/` | Clipper, Second Brain clipper, Obsidian clip |
 | **Instagram downloader** | `apps/instagram-downloader/` | Instagram download, reel/post, ig-saved-sync |
 | **ESP32 / AtomS3R** | `apps/ESP32/` | ESP32, Atom, scale bridge, RunSTAR, MQTT |
-| **clip-core** | `packages/clip-core/` | shared clip format |
+| **Explainer video** | `apps/explainer-video/` | explainer, Remotion video (local only, never commit) |
+| **Reading digest** | `apps/reading-digest/` | reading inbox, Obsidian Web Clipper template |
+| **clip-core** | `packages/clip-core/` | shared clip format, link cleaner |
 
 **Widgets** = Übersicht only → `~/Library/Application Support/Übersicht/widgets/`
 
@@ -44,4 +46,4 @@ Monorepo: `/Users/zahidrasheed/Documents/Personal/super-tools`
 
 - Never commit API keys, vault paths, MQTT passwords, or personal `exports/`
 - Clipper config: `~/Library/Application Support/Assistant/`
-- Summary: Chrome `storage.sync`
+- Summary: API key in Chrome `storage.local` (this device only); other settings in `storage.sync`

@@ -2,8 +2,10 @@
 #include "config.h"
 #include "event_log.h"
 #include "ble_capture.h"
+#include "weigh_in.h"
 
 #include <NimBLEDevice.h>
+#include <atomic>
 
 // Runstar / ICOMON family: service FFB0, write FFB1, notify FFB2 (+ FFB3 for BIA).
 static NimBLEUUID kServiceUUID((uint16_t)0xFFB0);
@@ -15,11 +17,10 @@ static bool scaleEnabled = false;
 static NimBLEClient *gClient = nullptr;
 static NimBLERemoteCharacteristic *gWriteChar = nullptr;
 static NimBLEAddress gTargetAddress;
-static bool gHaveTarget = false;
-static bool gConnected = false;
-static int32_t gLastPublishedRaw = -1;
+static std::atomic<bool> gHaveTarget{false};
+static WeighIn gWeighIn;
 static float gLastPreviewKg = -1.0f;
-static uint32_t gLastScanMs = 0;
+static uint32_t gScanEndedMs = 0;
 static String gStatus = "off";
 static String gNamePrefix = "Runstar-";
 static uint8_t gSex = 1;
@@ -36,13 +37,75 @@ struct LastPayload {
   float kg = 0;
   float ohm = 0;
   uint32_t grams = 0;
+  uint32_t measuredAt = 0;
 };
 static LastPayload gLast;
+
+// Readings wait here until MQTT accepts them. ohm == 0 means a weight message.
+struct Outgoing {
+  uint32_t grams;
+  uint16_t ohm;
+  uint32_t measuredAt;
+};
+static Outbox<Outgoing, 20> gOutbox;
+static uint32_t gSendFailedMs = 0;
+
+// NimBLE callbacks run on another core, so they only queue events; scaleLoop() handles them.
+enum class EventKind : uint8_t { Found, Disconnected, Frame };
+struct ScaleEvent {
+  EventKind kind;
+  bool indicate;
+  uint8_t len;
+  uint8_t data[32];
+};
+static const size_t kEventCap = 64;
+static QueueHandle_t gEvents = nullptr;
+
+static void queueEvent(EventKind kind, const void *data = nullptr, size_t len = 0,
+                       bool indicate = false) {
+  ScaleEvent e = {};
+  e.kind = kind;
+  e.indicate = indicate;
+  e.len = static_cast<uint8_t>(len < sizeof(e.data) ? len : sizeof(e.data));
+  if (data) {
+    memcpy(e.data, data, e.len);
+  }
+  xQueueSend(gEvents, &e, 0);
+}
+
+/** Unix time, or 0 while the clock isn't set yet. */
+static uint32_t clockNow() {
+  const time_t now = time(nullptr);
+  return now > 1700000000 ? static_cast<uint32_t>(now) : 0;
+}
+
+static void queueReading(uint32_t grams, uint16_t ohm) {
+  gOutbox.push({grams, ohm, clockNow()});
+  if (!mqttIsConnected()) {
+    logEvent("scale", "MQTT offline — reading kept, will send when it is back");
+  }
+}
+
+static void sendReadings() {
+  if (gOutbox.empty() || !mqttIsConnected() || millis() - gSendFailedMs < 2000) {
+    return;
+  }
+  gOutbox.flush([](const Outgoing &r) {
+    const float kg = r.grams / 1000.0f;
+    const bool ok = r.ohm ? mqttPublishImpedance(kg, r.ohm, r.measuredAt)
+                          : mqttPublishWeight(kg, "final", r.grams, "runstar", r.measuredAt);
+    if (!ok) {
+      gSendFailedMs = millis();
+    }
+    return ok;
+  });
+}
 
 static void storeLastWeight(float kg, uint32_t grams) {
   gLast.valid = true;
   gLast.kg = kg;
   gLast.grams = grams;
+  gLast.measuredAt = clockNow();
   gLast.hasZ = false;
   gLast.ohm = 0;
 }
@@ -122,16 +185,15 @@ static void sendInitSequence() {
   logEvent("scale", msg);
 }
 
-static void publishWeightOnce(float kg, uint32_t grams, const char *source) {
-  if (static_cast<int32_t>(grams) == gLastPublishedRaw) {
+static void recordWeight(float kg, uint32_t grams) {
+  if (!gWeighIn.isNewWeight(grams)) {
     return;
   }
-  gLastPublishedRaw = static_cast<int32_t>(grams);
   char msg[56];
   snprintf(msg, sizeof(msg), "final %.2f kg", kg);
   logEvent("scale", msg);
-  mqttPublishWeight(kg, "final", grams, source);
   storeLastWeight(kg, grams);
+  queueReading(grams, 0);
 }
 
 static void handleRunstarWeight(const uint8_t *data) {
@@ -139,6 +201,10 @@ static void handleRunstarWeight(const uint8_t *data) {
   const uint32_t raw24 = u24be(data, 6);
   const uint32_t grams = weightGrams18(raw24);
   const float kg = decodeWeightKg(raw24);
+
+  if (mode == 0x01) {
+    gWeighIn.onMeasuring(grams);  // before the range check: stepping off reads near zero
+  }
 
   if (!plausibleKg(kg)) {
     char msg[72];
@@ -160,7 +226,7 @@ static void handleRunstarWeight(const uint8_t *data) {
 
   // 0x02 = weight locked; 0x04 = BIA in progress (wait for A3 impedance).
   if (mode == 0x04) {
-    publishWeightOnce(kg, grams, "runstar");
+    recordWeight(kg, grams);
     gStatus = String("BIA running… ") + String(kg, 2) + " kg";
     if (!gLoggedBiaProgress) {
       gLoggedBiaProgress = true;
@@ -170,7 +236,7 @@ static void handleRunstarWeight(const uint8_t *data) {
   }
   if (mode == 0x02) {
     gLoggedBiaProgress = false;
-    publishWeightOnce(kg, grams, "runstar");
+    recordWeight(kg, grams);
     gStatus = String("weight ") + String(kg, 2) + " kg — waiting impedance…";
   }
 }
@@ -180,11 +246,17 @@ static void onNotify(NimBLERemoteCharacteristic *characteristic, uint8_t *data, 
   if (!data || length == 0) {
     return;
   }
-
-  const char *cid = "FFB2";
-  if (characteristic && characteristic->getUUID().equals(kIndicateUUID)) {
-    cid = "FFB3";
+  // If the main loop is busy, drop progress frames first so results still fit.
+  const bool progress = length >= 5 && data[3] == 0xA2 && data[4] != 0x02;
+  if (progress && uxQueueSpacesAvailable(gEvents) < kEventCap / 4) {
+    return;
   }
+  queueEvent(EventKind::Frame, data, length,
+             characteristic && characteristic->getUUID().equals(kIndicateUUID));
+}
+
+static void handleFrame(const uint8_t *data, size_t length, bool indicate) {
+  const char *cid = indicate ? "FFB3" : "FFB2";
 
   char note[28] = "frame";
   bool toCapture = true;
@@ -209,7 +281,7 @@ static void onNotify(NimBLERemoteCharacteristic *characteristic, uint8_t *data, 
   } else if (length >= 4 && data[3] == 0xA3) {
     snprintf(note, sizeof(note), "A3 impedance");
     gLastCaptureMode = 0xA3;
-  } else if (characteristic && characteristic->getUUID().equals(kIndicateUUID)) {
+  } else if (indicate) {
     snprintf(note, sizeof(note), "FFB3 len=%u", (unsigned)length);
   } else {
     snprintf(note, sizeof(note), "other len=%u", (unsigned)length);
@@ -241,40 +313,25 @@ static void onNotify(NimBLERemoteCharacteristic *characteristic, uint8_t *data, 
       return;
     }
 
-    publishWeightOnce(kg, grams, "runstar");
+    recordWeight(kg, grams);
     if (haveZ) {
-      char msg[56];
-      snprintf(msg, sizeof(msg), "impedance %.0f Ω (%.2f kg)", ohm, kg);
-      logEvent("scale", msg);
-      mqttPublishImpedance(kg, ohm);
-      // Weight may already be stored; attach Z to the same reading.
-      if (!gLast.valid || gLast.grams != grams) {
-        storeLastWeight(kg, grams);
+      if (gWeighIn.isNewImpedance(static_cast<uint16_t>(ohm))) {
+        char msg[56];
+        snprintf(msg, sizeof(msg), "impedance %.0f Ω (%.2f kg)", ohm, kg);
+        logEvent("scale", msg);
+        storeLastImpedance(ohm);
+        queueReading(grams, static_cast<uint16_t>(ohm));
       }
-      storeLastImpedance(ohm);
       gStatus = String(kg, 2) + " kg · " + String(ohm, 0) + " Ω";
     } else {
       logEvent("scale", "A3 weight ok but impedance out of range");
-      if (!gLast.valid || gLast.grams != grams) {
-        storeLastWeight(kg, grams);
-      }
       gStatus = String(kg, 2) + " kg (no Z)";
     }
   }
 }
 
 class ClientCallbacks : public NimBLEClientCallbacks {
-  void onConnect(NimBLEClient * /*pClient*/) override {
-    gConnected = true;
-    gStatus = "BLE connected";
-    logEvent("scale", "BLE connected to scale");
-  }
-  void onDisconnect(NimBLEClient * /*pClient*/) override {
-    gConnected = false;
-    gWriteChar = nullptr;
-    gStatus = "BLE disconnected — scanning";
-    logEvent("scale", "BLE disconnected");
-  }
+  void onDisconnect(NimBLEClient * /*pClient*/) override { queueEvent(EventKind::Disconnected); }
 };
 
 class ScanCallbacks : public NimBLEAdvertisedDeviceCallbacks {
@@ -287,10 +344,9 @@ class ScanCallbacks : public NimBLEAdvertisedDeviceCallbacks {
       return;
     }
     gTargetAddress = advertisedDevice->getAddress();
-    gHaveTarget = true;
-    gStatus = String("found ") + n;
-    logEvent("scale", (String("found ") + n).c_str());
+    queueEvent(EventKind::Found, n.c_str(), n.length());
     NimBLEDevice::getScan()->stop();
+    gHaveTarget = true;  // last: the main loop connects as soon as it sees this
   }
 };
 
@@ -303,18 +359,15 @@ static void startScan() {
   scan->setActiveScan(true);
   scan->setInterval(80);
   scan->setWindow(40);
-  scan->start(6, false);
-  gLastScanMs = millis();
+  scan->start(6, nullptr, false);  // with a callback argument it returns at once
   gStatus = "scanning for scale";
 }
 
 static bool connectToScale() {
-  if (!gHaveTarget) {
-    return false;
-  }
   if (!gClient) {
     gClient = NimBLEDevice::createClient();
     gClient->setClientCallbacks(&gClientCallbacks, false);
+    gClient->setConnectTimeout(10);  // seconds; the web page and MQTT wait meanwhile
   }
   if (gClient->isConnected()) {
     return true;
@@ -323,6 +376,9 @@ static bool connectToScale() {
     gStatus = "connect failed";
     return false;
   }
+  gWeighIn.reset();
+  gStatus = "BLE connected";
+  logEvent("scale", "BLE connected to scale");
 
   NimBLERemoteService *service = gClient->getService(kServiceUUID);
   if (!service) {
@@ -372,10 +428,9 @@ void scaleBegin() {
     return;
   }
   logEvent("scale", "scale mode on — starting BLE scan");
+  gEvents = xQueueCreate(kEventCap, sizeof(ScaleEvent));
   NimBLEDevice::init("AtomS3R-Scale");
   NimBLEDevice::setPower(ESP_PWR_LVL_P9);
-  gHaveTarget = false;
-  gLastPublishedRaw = -1;
   gLastCaptureMode = 0xFF;
   gLastCaptureGrams = 0;
   gLoggedBiaProgress = false;
@@ -383,22 +438,48 @@ void scaleBegin() {
   startScan();
 }
 
+static void handleEvent(const ScaleEvent &e) {
+  switch (e.kind) {
+    case EventKind::Found: {
+      char msg[48];
+      snprintf(msg, sizeof(msg), "found %.*s", e.len, reinterpret_cast<const char *>(e.data));
+      gStatus = msg;
+      logEvent("scale", msg);
+      break;
+    }
+    case EventKind::Disconnected:
+      gWriteChar = nullptr;
+      gStatus = "BLE disconnected — scanning";
+      logEvent("scale", "BLE disconnected");
+      break;
+    case EventKind::Frame:
+      handleFrame(e.data, e.len, e.indicate);
+      break;
+  }
+}
+
 void scaleLoop() {
   if (!scaleEnabled) {
     return;
   }
-  if (gConnected) {
+  ScaleEvent e;
+  while (xQueueReceive(gEvents, &e, 0) == pdTRUE) {
+    handleEvent(e);
+  }
+  sendReadings();
+
+  if (gClient && gClient->isConnected()) {
     return;
   }
-  if (gHaveTarget) {
+  if (gHaveTarget.exchange(false)) {
     if (!connectToScale()) {
-      gHaveTarget = false;
-      delay(500);
-      startScan();
+      gScanEndedMs = millis();
     }
     return;
   }
-  if (!NimBLEDevice::getScan()->isScanning() && millis() - gLastScanMs > 2500) {
+  if (NimBLEDevice::getScan()->isScanning()) {
+    gScanEndedMs = millis();
+  } else if (millis() - gScanEndedMs > 2500) {
     startScan();
   }
 }
@@ -407,7 +488,7 @@ String scaleStatusText() { return gStatus; }
 
 String scaleLastPayloadSummary() {
   if (!gLast.valid) {
-    return "none (will send dummy)";
+    return "none";
   }
   String s = String(gLast.kg, 2) + " kg";
   if (gLast.hasZ) {
@@ -417,26 +498,16 @@ String scaleLastPayloadSummary() {
 }
 
 bool scaleReplayLastPayload() {
-  LastPayload p = gLast;
-  const char *src = "replay";
-  if (!p.valid) {
-    p.valid = true;
-    p.hasZ = true;
-    p.kg = 93.70f;
-    p.grams = 93700;
-    p.ohm = 597.0f;
-    src = "dummy";
-    gLast = p;
-    logEvent("scale", "no last payload — sending dummy 93.70 kg + 597 Ω");
-  } else {
-    char msg[64];
-    snprintf(msg, sizeof(msg), "replaying last %.2f kg%s", p.kg, p.hasZ ? " + Z" : "");
-    logEvent("scale", msg);
+  if (!gLast.valid) {
+    return false;
   }
+  char msg[64];
+  snprintf(msg, sizeof(msg), "replaying last %.2f kg%s", gLast.kg, gLast.hasZ ? " + Z" : "");
+  logEvent("scale", msg);
 
-  bool ok = mqttPublishWeight(p.kg, "final", p.grams, src);
-  if (p.hasZ) {
-    ok = mqttPublishImpedance(p.kg, p.ohm) && ok;
+  bool ok = mqttPublishWeight(gLast.kg, "final", gLast.grams, "replay", gLast.measuredAt);
+  if (gLast.hasZ) {
+    ok = mqttPublishImpedance(gLast.kg, gLast.ohm, gLast.measuredAt) && ok;
   }
   return ok;
 }
