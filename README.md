@@ -89,6 +89,8 @@ If you exported settings from the previous combined extension:
 node scripts/migrate-vaults.mjs path/to/your-export.json
 ```
 
+The script keeps your current vault list as `vaults.backup-<date>.json` and leaves `clipper.json` alone.
+
 Or use **Import from extension export…** in the Mac app Settings.
 
 Config files:
@@ -99,10 +101,12 @@ Config files:
 └── clipper.json     # launch at login, popup toggle
 ```
 
+If the app can't read one of these, it says so, uses defaults and keeps your file as `<name>.unreadable.json`.
+
 ### Clip text
 
 - **Menu bar** → pick a vault → clips **currently selected text** (not clipboard)
-- **Global shortcuts** → ⌘⇧1 through ⌘⇧9 for vaults 1–9 (toggle in Settings)
+- **Global shortcuts** → ⌃⌥1 through ⌃⌥9 for vaults 1–9 (toggle in Settings)
 - **Select text** → floating popup (if enabled) → click a vault letter
 
 ### Run tests

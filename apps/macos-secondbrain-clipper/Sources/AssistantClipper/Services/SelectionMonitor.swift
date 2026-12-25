@@ -8,7 +8,14 @@ final class SelectionMonitor {
     var onSelectionChanged: ((String) -> Void)?
     var onSelectionCleared: (() -> Void)?
     var shouldIgnoreMouseUp: ((NSPoint) -> Bool)?
-    var isPopupEnabled: Bool = true
+    /// Watching means reading the front app's interface several times a second, so only the popup turns it on.
+    /// Clipping from the menu or a shortcut reads the selection itself.
+    var isEnabled = false {
+        didSet {
+            guard isEnabled != oldValue else { return }
+            if isEnabled { start() } else { stop() }
+        }
+    }
 
     private var globalMonitor: Any?
     private var localMonitor: Any?
@@ -16,10 +23,15 @@ final class SelectionMonitor {
     /// Text the monitor currently sees selected; empty when nothing is.
     private(set) var lastText: String = ""
     private var debounce: DispatchWorkItem?
+    private let readSelection: () -> String?
 
-    func start() {
-        stop()
+    init(readSelection: @escaping () -> String? = SelectionReader.selectedText) {
+        self.readSelection = readSelection
+    }
 
+    deinit { stop() }
+
+    private func start() {
         let mask: NSEvent.EventTypeMask = [.leftMouseUp, .leftMouseDragged, .keyUp, .flagsChanged]
 
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
@@ -35,7 +47,7 @@ final class SelectionMonitor {
         }
     }
 
-    func stop() {
+    private func stop() {
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         globalMonitor = nil
@@ -43,6 +55,7 @@ final class SelectionMonitor {
         pollTimer?.invalidate()
         pollTimer = nil
         debounce?.cancel()
+        lastText = ""
     }
 
     private func handleEvent(_ event: NSEvent) {
@@ -61,9 +74,7 @@ final class SelectionMonitor {
     }
 
     private func checkSelection() {
-        guard SelectionReader.isTrusted else { return }
-
-        guard let text = SelectionReader.selectedText()?.trimmingCharacters(in: .whitespacesAndNewlines),
+        guard let text = readSelection()?.trimmingCharacters(in: .whitespacesAndNewlines),
               text.count >= 2 else {
             if !lastText.isEmpty {
                 lastText = ""
@@ -75,8 +86,6 @@ final class SelectionMonitor {
         guard text != lastText else { return }
         lastText = text
         onSelectionChanged?(text)
-
-        guard isPopupEnabled else { return }
         onSelection?(text, NSEvent.mouseLocation)
     }
 }

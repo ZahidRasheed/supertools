@@ -44,7 +44,7 @@ struct SettingsView: View {
                 Toggle("Show floating popup on text selection", isOn: $store.preferences.showFloatingToolbar)
                     .onChange(of: store.preferences.showFloatingToolbar) { _ in store.save() }
 
-                Toggle("Global keyboard shortcuts (⌘⇧1–9 per vault)", isOn: $store.preferences.globalShortcutsEnabled)
+                Toggle("Global keyboard shortcuts (⌃⌥1–9 per vault)", isOn: $store.preferences.globalShortcutsEnabled)
                     .onChange(of: store.preferences.globalShortcutsEnabled) { _ in store.save() }
 
                 Toggle("Launch at login", isOn: $store.preferences.launchAtLogin)

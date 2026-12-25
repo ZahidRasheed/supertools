@@ -6,6 +6,8 @@
   if (window.__summaryContentScript) return;
   window.__summaryContentScript = true;
 
+  const { isSiteHeader, pageText } = globalThis.__summaryPageText;
+
   const NOISE_SELECTORS = [
     'script',
     'style',
@@ -14,7 +16,6 @@
     'iframe',
     'nav',
     'footer',
-    'header',
     'aside',
     '[role="navigation"]',
     '[role="banner"]',
@@ -52,54 +53,17 @@
     return 'semantic';
   }
 
-  function cloneAndClean(root) {
+  function cloneAndClean(root, isArticle) {
     const clone = root.cloneNode(true);
+    if (!isArticle) {
+      clone.querySelectorAll('header').forEach((el) => {
+        if (isSiteHeader(el)) el.remove();
+      });
+    }
     NOISE_SELECTORS.forEach((sel) => {
       clone.querySelectorAll(sel).forEach((el) => el.remove());
     });
     return clone;
-  }
-
-  function textFromElement(el) {
-    const blocks = [];
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT, {
-      acceptNode(node) {
-        const tag = node.tagName;
-        if (['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(tag)) {
-          return NodeFilter.FILTER_REJECT;
-        }
-        return NodeFilter.FILTER_ACCEPT;
-      },
-    });
-
-    const seen = new Set();
-
-    function addBlock(text) {
-      const normalized = text.replace(/\s+/g, ' ').trim();
-      if (normalized.length < 2) return;
-      if (seen.has(normalized)) return;
-      seen.add(normalized);
-      blocks.push(normalized);
-    }
-
-    const blockTags = new Set([
-      'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
-      'LI', 'BLOCKQUOTE', 'PRE', 'TD', 'TH', 'FIGCAPTION',
-    ]);
-
-    let node = walker.currentNode;
-    while (node) {
-      if (blockTags.has(node.tagName)) {
-        addBlock(node.innerText || node.textContent || '');
-      }
-      node = walker.nextNode();
-    }
-
-    if (blocks.length < 3) {
-      addBlock(el.innerText || el.textContent || '');
-    }
-
-    return blocks.join('\n\n');
   }
 
   function findMainRoot() {
@@ -153,8 +117,7 @@
 
   function extractPageContent() {
     const { root, extraction } = findMainRoot();
-    const cleaned = cloneAndClean(root);
-    const text = textFromElement(cleaned);
+    const text = pageText(cloneAndClean(root, extraction.foundSemanticTag));
     const wordCount = text.split(/\s+/).filter(Boolean).length;
 
     return {

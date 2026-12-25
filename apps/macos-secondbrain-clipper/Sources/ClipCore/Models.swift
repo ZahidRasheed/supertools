@@ -5,7 +5,7 @@ public struct Vault: Codable, Identifiable, Equatable {
     public var name: String
     public var path: String
     public var clippingsFolder: String
-    /// Optional override. When nil, vault index maps to ⌘⇧1–9.
+    /// Optional override. When nil, vault index maps to ⌃⌥1–9.
     public var shortcut: VaultShortcut?
 
     public init(
@@ -21,6 +21,15 @@ public struct Vault: Codable, Identifiable, Equatable {
         self.clippingsFolder = clippingsFolder
         self.shortcut = shortcut
     }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
+        name = try values.decodeIfPresent(String.self, forKey: .name) ?? "Vault"
+        path = try values.decodeIfPresent(String.self, forKey: .path) ?? ""
+        clippingsFolder = try values.decodeIfPresent(String.self, forKey: .clippingsFolder) ?? "Clippings"
+        shortcut = try values.decodeIfPresent(VaultShortcut.self, forKey: .shortcut)
+    }
 }
 
 public struct VaultShortcut: Codable, Equatable {
@@ -32,20 +41,22 @@ public struct VaultShortcut: Codable, Equatable {
         self.carbonModifiers = carbonModifiers
     }
 
-    /// US keyboard: ⌘⇧1 through ⌘⇧9
+    private static let digitKeyCodes: [UInt32] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+    // Carbon's cmdKey, shiftKey, optionKey and controlKey, in the order macOS shows them.
+    private static let modifierSymbols: [(flag: UInt32, symbol: String)] = [
+        (4096, "⌃"), (2048, "⌥"), (512, "⇧"), (256, "⌘"),
+    ]
+
+    /// ⌃⌥1 through ⌃⌥9. Not ⌘⇧, because macOS takes ⌘⇧3 to ⌘⇧6 for screenshots.
     public static func defaultForIndex(_ index: Int) -> VaultShortcut? {
-        guard (0..<9).contains(index) else { return nil }
-        let keyCodes: [UInt32] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
-        return VaultShortcut(keyCode: keyCodes[index], carbonModifiers: 768 | 512) // cmdKey | shiftKey
+        guard digitKeyCodes.indices.contains(index) else { return nil }
+        return VaultShortcut(keyCode: digitKeyCodes[index], carbonModifiers: 4096 | 2048)
     }
 
     public var displayLabel: String {
-        let digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
-        if let idx = [18, 19, 20, 21, 23, 22, 26, 28, 25].firstIndex(of: keyCode),
-           idx < digits.count {
-            return "⌘⇧\(digits[idx])"
-        }
-        return "Custom"
+        guard let index = Self.digitKeyCodes.firstIndex(of: keyCode) else { return "Custom" }
+        let modifiers = Self.modifierSymbols.filter { carbonModifiers & $0.flag != 0 }.map(\.symbol)
+        return modifiers.joined() + "\(index + 1)"
     }
 }
 
@@ -58,6 +69,13 @@ public struct VaultConfig: Codable {
         self.version = version
         self.defaultVaultId = defaultVaultId
         self.vaults = vaults
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        defaultVaultId = try values.decodeIfPresent(String.self, forKey: .defaultVaultId) ?? ""
+        vaults = try values.decodeIfPresent([Vault].self, forKey: .vaults) ?? []
     }
 }
 
@@ -74,6 +92,13 @@ public struct ClipperPreferences: Codable {
         self.launchAtLogin = launchAtLogin
         self.showFloatingToolbar = showFloatingToolbar
         self.globalShortcutsEnabled = globalShortcutsEnabled
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        launchAtLogin = try values.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? true
+        showFloatingToolbar = try values.decodeIfPresent(Bool.self, forKey: .showFloatingToolbar) ?? true
+        globalShortcutsEnabled = try values.decodeIfPresent(Bool.self, forKey: .globalShortcutsEnabled) ?? true
     }
 }
 

@@ -31,5 +31,10 @@ let package = Package(
             dependencies: ["ClipCore"],
             path: "Tests/ClipCoreTests"
         ),
+        .testTarget(
+            name: "AssistantClipperTests",
+            dependencies: ["AssistantClipper"],
+            path: "Tests/AssistantClipperTests"
+        ),
     ]
 )

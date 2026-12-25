@@ -1,5 +1,8 @@
-import { prepareContentForApi } from './text-processor.js';
+import { MAX_PAGE_CHARS } from './text-processor.js';
 import { estimateTokens } from './utils.js';
+
+/** Ask before sending more than this (about 30k tokens). */
+const LONG_PAGE_CHARS = 120_000;
 
 /**
  * Build warnings shown before calling Gemini.
@@ -11,7 +14,6 @@ export function analyzePageForWarnings(page) {
   const words = page.wordCount || 0;
   const chars = text.length;
   const extraction = page.extraction || {};
-  const prepared = prepareContentForApi(page);
 
   if (!extraction.foundSemanticTag) {
     const source =
@@ -27,20 +29,19 @@ export function analyzePageForWarnings(page) {
     });
   }
 
-  if (prepared.mode === 'map_reduce') {
-    const apiCalls = prepared.meta.chunkCount + 1;
+  if (chars > MAX_PAGE_CHARS) {
+    warnings.push({
+      id: 'too_long',
+      severity: 'warning',
+      title: 'Too long to send whole',
+      message: `~${words.toLocaleString()} words. Gemini will get the beginning and the end; the middle is left out.`,
+    });
+  } else if (chars > LONG_PAGE_CHARS) {
     warnings.push({
       id: 'long_content',
       severity: 'warning',
       title: 'Very long page',
-      message: `~${words.toLocaleString()} words (~${estimateTokens(text).toLocaleString()} tokens). This will use ${apiCalls} Gemini API calls and may take a minute.`,
-    });
-  } else if (chars > 80_000) {
-    warnings.push({
-      id: 'large_content',
-      severity: 'info',
-      title: 'Large article',
-      message: `~${words.toLocaleString()} words. One API call, but close to the single-request size limit.`,
+      message: `~${words.toLocaleString()} words (~${estimateTokens(text).toLocaleString()} tokens). This may take a minute and costs more than a normal page.`,
     });
   }
 
@@ -62,7 +63,6 @@ export function analyzePageForWarnings(page) {
       estimatedTokens: estimateTokens(text),
       extractionMethod: extraction.method || 'unknown',
       extractionSelector: extraction.selector || null,
-      apiCalls: prepared.mode === 'map_reduce' ? prepared.meta.chunkCount + 1 : 1,
     },
   };
 }

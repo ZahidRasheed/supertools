@@ -185,6 +185,11 @@ function fixResidualMarkdown(html) {
   return html.replace(/\*\*([^*\n<]+?)\*\*/g, '<strong>$1</strong>');
 }
 
+/** @param {{ severity: string, title: string, message: string }} warning */
+export function warningItemHtml({ severity, title, message }) {
+  return `<li class="${severity}"><strong>${escapeHtml(title)}</strong>${escapeHtml(message)}</li>`;
+}
+
 /**
  * Render Gemini summary text as safe HTML.
  * Supports HTML responses (preferred) and Markdown (legacy cache).

@@ -1,10 +1,5 @@
 import { DEFAULT_MODEL } from './models.js';
-import {
-  buildChunkPrompt,
-  buildFinalPrompt,
-  buildReducePrompt,
-  prepareContentForApi,
-} from './text-processor.js';
+import { buildPrompt } from './text-processor.js';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -12,7 +7,7 @@ const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
  * @param {string} apiKey
  * @param {string} model
  * @param {string} prompt
- * @returns {Promise<string>}
+ * @returns {Promise<{ text: string, cutOff: boolean }>}
  */
 async function callGemini(apiKey, model, prompt) {
   const url = `${API_BASE}/${model}:generateContent`;
@@ -41,7 +36,8 @@ async function callGemini(apiKey, model, prompt) {
     throw new Error(msg);
   }
 
-  const text = data?.candidates?.[0]?.content?.parts
+  const candidate = data?.candidates?.[0];
+  const text = candidate?.content?.parts
     ?.map((p) => p.text)
     .filter(Boolean)
     .join('\n');
@@ -50,35 +46,16 @@ async function callGemini(apiKey, model, prompt) {
     throw new Error('Gemini returned an empty response.');
   }
 
-  return text.trim();
+  // Any other reason (token limit, safety, …) means Gemini stopped before the end.
+  return { text: text.trim(), cutOff: candidate.finishReason !== 'STOP' };
 }
 
 /**
- * Summarize page content with smart chunking for long articles.
+ * Summarize a page in one request.
  * @param {{ apiKey: string, model?: string, userPrompt: string, page: import('./utils.js').PageContent }} opts
- * @returns {Promise<{ summary: string, meta: object }>}
+ * @returns {Promise<{ summary: string, meta: { cutOff: boolean } }>}
  */
 export async function summarizePage({ apiKey, model = DEFAULT_MODEL, userPrompt, page }) {
-  const prepared = prepareContentForApi(page);
-
-  if (prepared.mode === 'single') {
-    const prompt = buildFinalPrompt(userPrompt, prepared.content);
-    const summary = await callGemini(apiKey, model, prompt);
-    return { summary, meta: prepared.meta };
-  }
-
-  const chunkSummaries = [];
-  for (const chunkPayload of prepared.chunks) {
-    const chunkPrompt = buildChunkPrompt(chunkPayload);
-    const chunkSummary = await callGemini(apiKey, model, chunkPrompt);
-    chunkSummaries.push(chunkSummary);
-  }
-
-  const reducePrompt = buildReducePrompt(userPrompt, chunkSummaries, page);
-  const summary = await callGemini(apiKey, model, reducePrompt);
-
-  return {
-    summary,
-    meta: { ...prepared.meta, chunkSummaries: chunkSummaries.length },
-  };
+  const { text, cutOff } = await callGemini(apiKey, model, buildPrompt(userPrompt, page));
+  return { summary: text, meta: { cutOff } };
 }

@@ -11,21 +11,34 @@ final class VaultStore: ObservableObject {
     private let supportDir: URL
     private let vaultsURL: URL
     private let prefsURL: URL
+    private let setLaunchAtLogin: (Bool) -> Void
 
-    init() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("Assistant", isDirectory: true)
+    nonisolated static let defaultSupportDir = FileManager.default
+        .urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        .appendingPathComponent("Assistant", isDirectory: true)
+
+    init(
+        supportDir base: URL = defaultSupportDir,
+        setLaunchAtLogin: @escaping (Bool) -> Void = LaunchAtLogin.setEnabled
+    ) {
         supportDir = base
+        self.setLaunchAtLogin = setLaunchAtLogin
         vaultsURL = base.appendingPathComponent("vaults.json")
         prefsURL = base.appendingPathComponent("clipper.json")
 
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        config = VaultStore.loadJSON(VaultConfig.self, from: vaultsURL) ?? VaultConfig()
-        preferences = VaultStore.loadJSON(ClipperPreferences.self, from: prefsURL) ?? ClipperPreferences()
+        var unreadable: [String] = []
+        config = VaultStore.loadJSON(from: vaultsURL, unreadable: &unreadable) ?? VaultConfig()
+        preferences = VaultStore.loadJSON(from: prefsURL, unreadable: &unreadable) ?? ClipperPreferences()
 
         normalizeDefaults()
-        tryMigrateFromExtensionExport()
+        if unreadable.isEmpty {
+            tryMigrateFromExtensionExport()
+        } else {
+            statusMessage = "Some settings could not be read, so defaults are in use. "
+                + "The old file is kept as \(unreadable.joined(separator: ", "))."
+        }
     }
 
     func save() {
@@ -34,7 +47,7 @@ final class VaultStore: ObservableObject {
         VaultStore.saveJSON(config, to: vaultsURL)
         VaultStore.saveJSON(preferences, to: prefsURL)
         if preferences.launchAtLogin {
-            LaunchAtLogin.setEnabled(true)
+            setLaunchAtLogin(true)
         }
     }
 
@@ -132,9 +145,15 @@ final class VaultStore: ObservableObject {
         }
     }
 
-    private static func loadJSON<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
+    /// A file that exists but can't be read is copied aside first, because the next save overwrites it.
+    private static func loadJSON<T: Decodable>(from url: URL, unreadable: inout [String]) -> T? {
         guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
+        if let value = try? JSONDecoder().decode(T.self, from: data) { return value }
+
+        let copy = url.deletingPathExtension().appendingPathExtension("unreadable.json")
+        try? data.write(to: copy, options: .atomic)
+        unreadable.append(copy.lastPathComponent)
+        return nil
     }
 
     private static func saveJSON<T: Encodable>(_ value: T, to url: URL) {
