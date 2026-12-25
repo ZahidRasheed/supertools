@@ -222,7 +222,7 @@ async function handleMessage(message) {
         page: { ...page, url },
       });
 
-      await setCachedSummary(url, effectivePrompt, { summary, meta });
+      if (!meta.cutOff) await setCachedSummary(url, effectivePrompt, { summary, meta });
 
       return {
         ok: true,

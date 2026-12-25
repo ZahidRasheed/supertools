@@ -1,4 +1,5 @@
-export const CONTENT_SCRIPT_FILES = ['content.js'];
+/** In load order: content.js uses page-text.js. */
+export const CONTENT_SCRIPT_FILES = ['lib/page-text.js', 'content.js'];
 
 /**
  * Inject page scripts if they are not already present (on Summarize).

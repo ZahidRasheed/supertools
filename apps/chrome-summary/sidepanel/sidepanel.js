@@ -1,5 +1,5 @@
 import { settleMessage } from '../lib/messages.js';
-import { renderSummaryContent } from './render-summary.js';
+import { renderSummaryContent, warningItemHtml } from './render-summary.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -126,8 +126,8 @@ function renderSummary(data) {
   els.cacheBadge.classList.toggle('hidden', !data.cached);
   els.cachedDate.textContent = data.cached
     ? `Saved ${formatDate(data.cachedAt)}`
-    : data.meta?.strategy === 'map_reduce'
-      ? `Long article · ${data.meta.chunkCount} sections processed`
+    : data.meta?.cutOff
+      ? 'Gemini stopped early, so this is incomplete and was not saved.'
       : '';
   showState('result');
 }
@@ -152,12 +152,7 @@ async function loadCachedSummary() {
 }
 
 function renderWarnings(data) {
-  els.warningList.innerHTML = data.warnings
-    .map(
-      (w) =>
-        `<li class="${w.severity}"><strong>${w.title || 'Notice'}</strong>${w.message}</li>`
-    )
-    .join('');
+  els.warningList.innerHTML = data.warnings.map(warningItemHtml).join('');
 
   const p = data.preview;
   const methodLabel = {
@@ -173,7 +168,6 @@ function renderWarnings(data) {
     <dt>Words extracted</dt><dd>${p.wordCount.toLocaleString()}</dd>
     <dt>Est. tokens</dt><dd>${p.estimatedTokens.toLocaleString()}</dd>
     <dt>Source</dt><dd>${methodLabel[p.extractionMethod] || p.extractionMethod}${p.extractionSelector ? ` (${p.extractionSelector})` : ''}</dd>
-    <dt>API calls</dt><dd>${p.apiCalls}</dd>
   `;
 
   showState('warning');
