@@ -64,6 +64,10 @@ final class AppState: ObservableObject {
         observeWorkspaceChanges()
         refreshAccessibilityStatus()
 
+        if !store.statusMessage.isEmpty {
+            showToast(store.statusMessage)
+        }
+
         if !accessibilityTrusted {
             NSLog("Assistant Clipper: Accessibility not granted — selection clipping disabled until enabled in System Settings.")
             NSLog("Assistant Clipper: Running from \(Bundle.main.bundlePath)")
@@ -71,7 +75,8 @@ final class AppState: ObservableObject {
     }
 
     func refreshMonitoring() {
-        monitor.isPopupEnabled = store.preferences.showFloatingToolbar
+        monitor.isEnabled = store.preferences.showFloatingToolbar
+        if !monitor.isEnabled { popup.hide() }
         configurePopup()
         configureHotKeys()
     }
@@ -280,7 +285,6 @@ final class AppState: ObservableObject {
     }
 
     private func configureMonitor() {
-        monitor.isPopupEnabled = store.preferences.showFloatingToolbar
         monitor.onSelectionChanged = { [weak self] text in
             guard let self else { return }
             self.snapshotSelection(text: text)
@@ -296,7 +300,7 @@ final class AppState: ObservableObject {
         monitor.shouldIgnoreMouseUp = { [weak self] point in
             self?.popup.contains(screenPoint: point) ?? false
         }
-        monitor.start()
+        monitor.isEnabled = store.preferences.showFloatingToolbar
     }
 
     private func configurePopup() {

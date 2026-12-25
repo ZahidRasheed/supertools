@@ -4,11 +4,12 @@ import Foundation
 
 final class HotKeyManager {
     private struct Entry {
-        var ref: EventHotKeyRef?
+        let ref: EventHotKeyRef
         let vaultId: String
     }
 
-    private var entries: [Entry] = []
+    /// Keyed by hotkey id, because macOS can refuse a shortcut and leave a gap.
+    private var entries: [Int: Entry] = [:]
     private var handler: EventHandlerRef?
     private var onVaultHotKey: ((String) -> Void)?
 
@@ -44,16 +45,18 @@ final class HotKeyManager {
                 &ref
             )
             if status == noErr, let ref {
-                entries.append(Entry(ref: ref, vaultId: vault.id))
+                entries[index] = Entry(ref: ref, vaultId: vault.id)
             }
         }
     }
 
+    func vaultId(forHotKey id: Int) -> String? {
+        entries[id]?.vaultId
+    }
+
     private func unregisterAll() {
-        for entry in entries {
-            if let ref = entry.ref {
-                UnregisterEventHotKey(ref)
-            }
+        for entry in entries.values {
+            UnregisterEventHotKey(entry.ref)
         }
         entries.removeAll()
     }
@@ -80,9 +83,7 @@ final class HotKeyManager {
             )
             guard status == noErr else { return status }
 
-            let index = Int(hotKeyID.id)
-            guard manager.entries.indices.contains(index) else { return noErr }
-            let vaultId = manager.entries[index].vaultId
+            guard let vaultId = manager.vaultId(forHotKey: Int(hotKeyID.id)) else { return noErr }
             DispatchQueue.main.async {
                 manager.onVaultHotKey?(vaultId)
             }

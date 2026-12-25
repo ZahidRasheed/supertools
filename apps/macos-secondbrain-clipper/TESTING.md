@@ -9,7 +9,7 @@ cd apps/macos-secondbrain-clipper
 bash scripts/test.sh
 ```
 
-Run this **before every install** (`scripts/install.sh`). Takes ~2 seconds.
+Run this **before every install** (`scripts/install.sh`). Takes a few seconds.
 
 ---
 
@@ -21,9 +21,13 @@ Run this **before every install** (`scripts/install.sh`). Takes ~2 seconds.
 | **BrowserScripts** | `BrowserScriptsTests.swift` | "Where is Arc?" popup when Arc not installed |
 | **ClipFormatter** | `ClipFormatterTests.swift` | Wrong markdown shape (title, quotes, URL) |
 | **ClipWriter** | `ClipWriterTests.swift` | Vault path / daily file write failures |
-| **VaultShortcut** | `VaultShortcutTests.swift` | Wrong ⌘⇧1–9 mapping |
+| **VaultShortcut** | `VaultShortcutTests.swift` | Wrong ⌃⌥1–9 mapping, clash with macOS screenshot keys |
+| **VaultStore** | `VaultStoreTests.swift` | Settings lost because one field is missing or a file is damaged |
+| **HotKeyManager** | `HotKeyManagerTests.swift` | A refused shortcut making others save to the wrong vault |
+| **SelectionMonitor** | `SelectionMonitorTests.swift` | Scanning the screen while the popup is off |
 
-These are **pure logic tests** — no Accessibility permission, no menu bar, no browser required.
+No test needs Accessibility permission, the menu bar or a browser. The last three run the app's own classes
+(`Tests/AssistantClipperTests`) with a temporary settings folder, never your real settings or login items.
 
 ---
 
@@ -43,7 +47,7 @@ Some failures only appear in the real macOS environment:
 
 1. Select a sentence in Chrome → wait 1s → menu → vault → verify quote body matches selection.
 2. Settings → Add vault → close → menu lists new vault.
-3. ⌘⇧1 clips without opening menu.
+3. ⌃⌥1 clips without opening menu.
 
 ---
 

@@ -55,7 +55,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                 item.target = self
                 item.representedObject = vault.id
                 if index < 9 {
-                    item.keyEquivalentModifierMask = [.command, .shift]
+                    item.keyEquivalentModifierMask = [.control, .option]
                 }
                 menu.addItem(item)
             }
